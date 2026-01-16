@@ -1,0 +1,582 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>开源阅读书源工具（优化版）</title>
+    <style>
+        /* ====== 1. CSS变量定义与皮肤系统 ====== */
+        :root {
+            /* 日间模式 (默认) */
+            --bg-main: #EFF0F2;
+            --bg-btn: #EFF0F4;
+            --bg-input: #EFF0F4;
+            --text-main: #333;
+            --shadow-out: -2px -2px 5px #FFFFFF, 2px 2px 5px #B3B3B3;
+            --shadow-in: inset -2px -2px 5px #FFFFFF, inset 2px 2px 5px #B3B3B3;
+            --border-btn: 0.1px solid #FFFFFF;
+            --title-shadow: -2px -2px 5px #FFFFFF, 2px 2px 5px #B3B3B3;
+            --btn-text: #333;
+        }
+        body.night {
+            /* 夜间模式 - 阴影简化以提升性能 */
+            --bg-main: #2D2D2D;
+            --bg-btn: #383838;
+            --bg-input: #383838;
+            --text-main: #E0E0E0;
+            --shadow-out: 2px 2px 4px #222222, -2px -2px 4px #383838;
+            --shadow-in: inset 1px 1px 2px #222222, inset -1px -1px 2px #383838;
+            --border-btn: 0.1px solid #444444;
+            --title-shadow: 2px 2px 4px #222222, -2px -2px 4px #383838;
+            --btn-text: #E0E0E0;
+        }
+        body.purple {
+            --bg-main: #F0E6F6;
+            --bg-btn: #E6D7F5;
+            --bg-input: #E6D7F5;
+            --text-main: #5A3E78;
+            --shadow-out: -2px -2px 5px #FFFFFF, 2px 2px 5px #C9B6E4;
+            --shadow-in: inset -2px -2px 5px #FFFFFF, inset 2px 2px 5px #C9B6E4;
+            --border-btn: 0.1px solid #FFFFFF;
+            --title-shadow: -2px -2px 5px #FFFFFF, 2px 2px 5px #C9B6E4;
+            --btn-text: #5A3E78;
+        }
+        body.tiffany {
+            --bg-main: #E8F4F8;
+            --bg-btn: #D1E7DD;
+            --bg-input: #D1E7DD;
+            --text-main: #0A7E8C;
+            --shadow-out: -2px -2px 5px #FFFFFF, 2px 2px 5px #9CC2B5;
+            --shadow-in: inset -2px -2px 5px #FFFFFF, inset 2px 2px 5px #9CC2B5;
+            --border-btn: 0.1px solid #FFFFFF;
+            --title-shadow: -2px -2px 5px #FFFFFF, 2px 2px 5px #9CC2B5;
+            --btn-text: #0A7E8C;
+        }
+        body.matcha {
+            --bg-main: #F0F7F0;
+            --bg-btn: #E6F0E6;
+            --bg-input: #E6F0E6;
+            --text-main: #5C8B5C;
+            --shadow-out: -2px -2px 5px #FFFFFF, 2px 2px 5px #B4D0B4;
+            --shadow-in: inset -2px -2px 5px #FFFFFF, inset 2px 2px 5px #B4D0B4;
+            --border-btn: 0.1px solid #FFFFFF;
+            --title-shadow: -2px -2px 5px #FFFFFF, 2px 2px 5px #B4D0B4;
+            --btn-text: #5C8B5C;
+        }
+
+        /* ====== 2. 基础样式与布局 ====== */
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body {
+            font-family: "Microsoft Yahei", sans-serif;
+            padding: 15px;
+            transition: all 0.3s ease;
+            background-color: var(--bg-main);
+            color: var(--text-main);
+            min-height: 100vh;
+        }
+        .center {
+            text-align: center;
+        }
+        .form-group {
+            margin: 15px 0;
+        }
+        .input-group {
+            display: flex;
+            align-items: center;
+            flex-wrap: wrap;
+            margin: 10px 0;
+        }
+
+        /* ====== 3. 新拟态组件样式 ====== */
+        .neumorph {
+            background-color: var(--bg-btn);
+            border: var(--border-btn);
+            box-shadow: var(--shadow-out);
+            border-radius: 6px;
+            transition: all 0.2s ease;
+            color: var(--btn-text);
+            cursor: pointer;
+            user-select: none;
+        }
+        /* 优化点：增强的交互反馈 */
+        .neumorph:hover {
+            box-shadow: var(--shadow-out), 0 0 8px rgba(0, 0, 0, 0.1);
+        }
+        .neumorph:active {
+            box-shadow: var(--shadow-in) !important;
+            transform: scale(0.98);
+        }
+        .neumorph-inset {
+            background-color: var(--bg-input);
+            border: var(--border-btn);
+            box-shadow: var(--shadow-in);
+            border-radius: 6px;
+            color: var(--text-main);
+        }
+
+        /* ====== 4. 特定组件样式 ====== */
+        /* 皮肤切换按钮 【核心修改：缩小尺寸+调整定位】 */
+        .skin-toggle {
+            position: fixed;
+            top: 10px;
+            right: 10px;
+            width: 28px; /* 原40px → 缩小至28px */
+            height: 28px; /* 原40px → 缩小至28px */
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 12px; /* 原18px → 缩小字体 */
+            z-index: 999;
+        }
+        /* 标题 */
+        h2 {
+            margin: 25px 0 15px;
+            font-size: 30px;
+            font-weight: bold;
+            text-shadow: var(--title-shadow);
+            text-align: center;
+        }
+        /* 优化点：统一的文本区域样式 */
+        textarea {
+            background-color: var(--bg-input);
+            border: none;
+            border-radius: 6px;
+            width: 100%;
+            resize: vertical;
+            min-height: 100px;
+            color: var(--text-main);
+            transition: all 0.3s ease;
+            padding: 12px;
+            font-family: monospace;
+            font-size: 14px;
+            line-height: 1.4;
+            /* 使用统一的内部阴影 */
+            box-shadow: var(--shadow-in);
+        }
+        textarea:focus {
+            outline: none;
+        }
+        /* 链接按钮组 */
+        .link-group {
+            margin: 10px 0px 30px;
+            display: flex;
+            justify-content: center;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+        .link-group a {
+            padding: 8px 15px;
+            text-decoration: none;
+            font-size: 14px;
+        }
+        /* 功能按钮组 */
+        .btn-group {
+            margin: 15px 0;
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            gap: 8px;
+        }
+        .btn-group button {
+            min-width: 100px;
+            padding: 8px 12px;
+            font-size: 14px;
+        }
+        /* 符号按钮 */
+        .symbol-btn {
+            padding: 5px 8px !important;
+            height: 28px !important;
+            font-size: 12px !important;
+            margin: 2px;
+        }
+        /* 标签 */
+        id {
+            background-color: var(--bg-btn);
+            border: var(--border-btn);
+            padding: 8px 15px;
+            box-shadow: var(--shadow-in);
+            border-radius: 12px;
+            display: inline-block;
+            font-size: 12px;
+            margin-top: 20px;
+        }
+        .checkbox {
+            color: var(--text-main);
+            margin-right: 20px;
+            display: inline-flex;
+            align-items: center;
+            cursor: pointer;
+        }
+        .checkbox input {
+            margin-right: 6px;
+        }
+
+        /* ====== 5. 优化点：Toast提示框 ====== */
+        #toast {
+            position: fixed;
+            bottom: 30px;
+            left: 50%;
+            transform: translateX(-50%) translateY(100px);
+            background-color: rgba(0, 0, 0, 0.75);
+            color: white;
+            padding: 10px 20px;
+            border-radius: 20px;
+            transition: transform 0.3s ease;
+            z-index: 1000;
+            font-size: 14px;
+        }
+        #toast.show {
+            transform: translateX(-50%) translateY(0);
+        }
+    </style>
+</head>
+<body class="day">
+    <!-- 皮肤切换按钮 -->
+    <button class="skin-toggle neumorph" title="切换皮肤" onclick="toggleSkin()">👀</button>
+
+    <div class="center">
+        <!-- 链接组 -->
+        <div class="link-group">
+            <a href="https://www.xuhuhu.com/beautify/urlencode/" class="neumorph">URL 解码</a>
+            <a href="http://5ujq.com/" class="neumorph">简繁转换</a>
+            <a href="https://neumorphism.io/" class="neumorph">CSS代码生成器</a>
+        </div>
+
+        <h2>美化发现</h2>
+        <textarea rows="10" id="input" onfocus="enableFormatBtn()" placeholder="格式化发现：请输入带 html 标签的发现内容"></textarea>
+        
+        <!-- 发现转换按钮组 -->
+        <div class="btn-group">
+            <button onclick="formatDiscovery()" id="formatBtn" class="neumorph">格式化发现</button>
+            <button onclick="convertDiscovery()" class="neumorph">发现格式互转</button>
+        </div>
+        
+        <span style="font-weight: bold; display: block; margin: 15px 0 8px;">发现排版</span>
+        <!-- 排版按钮组 -->
+        <div class="btn-group">
+            <button onclick="layoutDiscovery(1)" class="neumorph">一行四组</button>
+            <button onclick="layoutDiscovery(2)" class="neumorph">一行三组</button>
+            <button onclick="layoutDiscovery(3)" class="neumorph">一行两组</button>
+            <button onclick="layoutDiscovery(4)" class="neumorph">一行一组</button>
+            <button onclick="layoutDiscovery(5)" class="neumorph">排版必选项</button>
+        </div>
+        
+        <span style="font-weight: bold; display: block; margin: 15px 0 8px;">复制结果</span>
+        <button onclick="copyInput()" class="neumorph" style="padding: 8px 25px;">一键复制</button>
+    </div>
+
+    <!-- 正则表达式匹配替换区域 -->
+    <div class="center">
+        <h2>正则表达式匹配替换</h2>
+    </div>
+    
+    <div class="form-group">
+        <textarea id="textSour" rows="5" placeholder="请输入要验证的文本"></textarea>
+    </div>
+    
+    <div class="form-group">
+        <div class="input-group">
+            <span class="neumorph" style="padding: 8px 12px; margin-right: 8px;">正则表达式</span>
+            <input type="text" class="neumorph-inset" id="textPattern" placeholder="请输入自定义正则表达式" style="flex: 1; padding: 8px;">
+        </div>
+    </div>
+    
+    <div class="form-group">
+        <div class="input-group">
+            <label class="checkbox">
+                <input type="checkbox" value="global" checked id="optionGlobal">全局搜索
+            </label>
+            <label class="checkbox">
+                <input type="checkbox" value="ignoreCase" id="optionIgnoreCase">忽略大小写
+            </label>
+        </div>
+        <div class="btn-group" style="margin-top: 10px;">
+            <button onclick="onMatch()" class="neumorph">验证匹配内容</button>
+            <button onclick="emptyInputs()" class="neumorph">清空输入框</button>
+            <button onclick="copyMatchResult()" class="neumorph">一键复制</button>
+        </div>
+    </div>
+    
+    <div class="form-group">
+        <div id="textResult" style="margin-bottom: 8px;"></div>
+        <textarea id="textMatchResult" rows="5" placeholder="得到验证后内容，内容为空为验证失败" readonly></textarea>
+    </div>
+    
+    <div class="form-group">
+        <div class="input-group">
+            <span class="neumorph" style="padding: 8px 12px; margin-right: 8px;">替换文本</span>
+            <input type="text" class="neumorph-inset" id="textReplace" placeholder="请输入替换内容" style="flex: 1; padding: 8px;">
+        </div>
+        <div class="btn-group" style="margin-top: 10px;">
+            <button value="{{page}}" onclick="insertSymbol(this.value)" class="neumorph symbol-btn">page</button>
+            <button value="." onclick="insertSymbol(this.value)" class="neumorph symbol-btn">.</button>
+            <button value="/" onclick="insertSymbol(this.value)" class="neumorph symbol-btn">/</button>
+            <button value="_" onclick="insertSymbol(this.value)" class="neumorph symbol-btn">_</button>
+            <button value="-" onclick="insertSymbol(this.value)" class="neumorph symbol-btn">-</button>
+            <button value="+" onclick="insertSymbol(this.value)" class="neumorph symbol-btn">+</button>
+            <button value="=" onclick="insertSymbol(this.value)" class="neumorph symbol-btn">=</button>
+            <button value="&" onclick="insertSymbol(this.value)" class="neumorph symbol-btn">&</button>
+            <button value="$" onclick="insertSymbol(this.value)" class="neumorph symbol-btn">$</button>
+        </div>
+    </div>
+    
+    <div class="form-group">
+        <div class="btn-group">
+            <button onclick="onReplace()" class="neumorph">替换匹配内容</button>
+            <button onclick="copyReplaceResult()" class="neumorph">一键复制</button>
+        </div>
+    </div>
+    
+    <div class="form-group">
+        <textarea id="textReplaceResult" rows="5" placeholder="此处为替换后内容" readonly></textarea>
+    </div>
+    
+    <div class="center">
+        <id>源码：关耳（原码） | 优化：喜静</id>
+    </div>
+
+    <!-- 优化点：Toast提示框 -->
+    <div id="toast">复制成功！</div>
+
+    <script>
+        // ====== 1. 工具函数 ======
+        function $(selector) {
+            return document.querySelector(selector);
+        }
+        
+        // 优化点：非阻塞的Toast提示
+        function showToast(message) {
+            const toast = $('#toast');
+            toast.textContent = message;
+            toast.classList.add('show');
+            setTimeout(() => {
+                toast.classList.remove('show');
+            }, 1500);
+        }
+        
+        // ====== 2. 皮肤切换功能 ======
+        function toggleSkin() {
+            const current = document.body.className;
+            let next;
+            switch(current) {
+                case 'day': next = 'night'; break;
+                case 'night': next = 'purple'; break;
+                case 'purple': next = 'tiffany'; break;
+                case 'tiffany': next = 'matcha'; break;
+                case 'matcha': next = 'day'; break;
+                default: next = 'day';
+            }
+            document.body.className = next;
+            localStorage.setItem('tool-skin', next);
+            showToast(`已切换至${next}主题`);
+        }
+        
+        // 皮肤记忆
+        window.onload = function() {
+            const skin = localStorage.getItem('tool-skin') || 'day';
+            document.body.className = skin;
+        }
+        
+        // ====== 3. 美化发现功能 ======
+        function enableFormatBtn() {
+            $('#formatBtn').disabled = false;
+        }
+        
+        function formatDiscovery() {
+            const text = $('#input').value;
+            const list = text.match(/<a.*?href="([^"]+)".*?>([\s\S]+?)<\/a>/g);
+            let html = "";
+            
+            if (!list || list.length === 0) {
+                html = "格式化失败！请检查是否为带html标签的发现内容。";
+                $('#input').value = html;
+                return;
+            }
+            
+            for (let i = 0; i < list.length; i++) {
+                const a = list[i].match(/<a.*?href="([^"]+)".*?>([\s\S]+?)<\/a>/);
+                html += a[2] + "::" + a[1] + "\n";
+            }
+            
+            $('#input').value = html;
+            showToast(`已格式化 ${list.length} 条发现`);
+        }
+        
+        function convertDiscovery() {
+            let text = $('#input').value;
+            
+            if (text.match(/&&|::/g)) {
+                text = text.replace(/&&/g, '\n');
+                const list = text.match(/.*::.*/g);
+                const html = [];
+                
+                for (let i = 0; i < list.length; i++) {
+                    const l = list[i].match(/(.*)::(.*)/);
+                    html.push({title: l[1], url: l[2], style: {}});
+                }
+                
+                $('#input').value = JSON.stringify(html, null, 2);
+                showToast(`已转换为JSON格式`);
+            } else {
+                try {
+                    const json = JSON.parse(text);
+                    let html = "";
+                    
+                    for (let i in json) {
+                        html += json[i].title + "::" + json[i].url + "\n";
+                    }
+                    
+                    $('#input').value = html;
+                    showToast(`已转换为发现格式`);
+                } catch (e) {
+                    showToast("转换失败：无效的JSON格式");
+                }
+            }
+        }
+        
+        function layoutDiscovery(flag) {
+            try {
+                const text = $('#input').value;
+                const json = JSON.parse(text);
+                
+                switch (flag) {
+                    case 1:
+                        json.forEach(i => i.style.layout_flexBasisPercent = 0.2);
+                        break;
+                    case 2:
+                        json.forEach(i => i.style.layout_flexBasisPercent = 0.25);
+                        break;
+                    case 3:
+                        json.forEach(i => i.style.layout_flexBasisPercent = 0.4);
+                        break;
+                    case 4:
+                        json.forEach(i => i.style.layout_flexBasisPercent = 1);
+                        break;
+                    case 5:
+                        json.forEach(i => i.style.layout_flexGrow = 1);
+                        break;
+                }
+                
+                $('#input').value = JSON.stringify(json, null, 2);
+                showToast(`排版已应用（模式${flag}）`);
+            } catch (e) {
+                showToast("请先将内容格式互转为JSON格式！");
+            }
+        }
+        
+        function copyInput() {
+            const text = $('#input');
+            text.select();
+            document.execCommand('copy');
+            showToast('发现内容已复制');
+        }
+        
+        // ====== 4. 正则表达式功能 ======
+        function insertSymbol(symbol) {
+            const replaceInput = $('#textReplace');
+            replaceInput.value += symbol;
+            replaceInput.focus();
+        }
+        
+        function buildRegex() {
+            const pattern = $('#textPattern').value;
+            let flags = "";
+            
+            if ($('#optionGlobal').checked) flags += "g";
+            if ($('#optionIgnoreCase').checked) flags += "i";
+            
+            try {
+                return new RegExp(pattern, flags);
+            } catch (e) {
+                showToast("正则表达式语法错误：" + e.message);
+                return null;
+            }
+        }
+        
+        function onMatch() {
+            const textSour = $('#textSour').value;
+            const textPattern = $('#textPattern').value;
+            
+            if (!textSour) {
+                $('#textSour').focus();
+                showToast("请输入待匹配文本");
+                return false;
+            }
+            
+            if (!textPattern) {
+                $('#textPattern').focus();
+                showToast("请输入正则表达式");
+                return false;
+            }
+            
+            const regex = buildRegex();
+            if (!regex) return false;
+            
+            const result = textSour.match(regex);
+            const matchResult = $('#textMatchResult');
+            const textResult = $('#textResult');
+            
+            matchResult.value = "";
+            textResult.innerHTML = "";
+            
+            if (!result) {
+                matchResult.value = "（没有匹配）";
+                showToast("未找到匹配内容");
+                return false;
+            }
+            
+            textResult.innerHTML = `共找到 <strong>${result.length}</strong> 处匹配：`;
+            matchResult.value = result.join("\r\n");
+            showToast(`找到 ${result.length} 处匹配`);
+            return true;
+        }
+        
+        function onReplace() {
+            const textSour = $('#textSour').value;
+            const textPattern = $('#textPattern').value;
+            
+            if (!textSour || !textPattern) {
+                showToast("请先填写待匹配文本和正则表达式");
+                return false;
+            }
+            
+            const regex = buildRegex();
+            if (!regex) return false;
+            
+            const textReplace = $('#textReplace').value;
+            $('#textReplaceResult').value = textSour.replace(regex, textReplace);
+            showToast("替换已完成");
+            return true;
+        }
+        
+        function emptyInputs() {
+            $('#textSour').value = "";
+            $('#textMatchResult').value = "";
+            $('#textReplace').value = "";
+            $('#textReplaceResult').value = "";
+            $('#textResult').innerHTML = "";
+            $('#textSour').focus();
+            showToast("输入框已清空");
+        }
+        
+        function copyMatchResult() {
+            const text = $('#textMatchResult');
+            text.select();
+            document.execCommand('copy');
+            showToast('匹配结果已复制');
+        }
+        
+        function copyReplaceResult() {
+            const text = $('#textReplaceResult');
+            text.select();
+            document.execCommand('copy');
+            showToast('替换结果已复制');
+        }
+    </script>
+</body>
+</html>
